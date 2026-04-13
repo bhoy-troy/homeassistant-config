@@ -1,10 +1,67 @@
-version: '3.7'
+
 
 x-hosts:
   &default-hosts
   - "mariadb.hass:172.16.166.11"
 
 services:
+    traefik:
+      container_name: traefik
+      image: traefik:v2.10
+      hostname: traefik.hass
+      command:
+        - "--configFile=/etc/traefik/traefik.yml"
+      environment:
+        - DOCKER_HOST=unix:///var/run/docker.sock
+      ports:
+        - "80:80"
+        - "443:443"
+        - "8080:8080"
+      volumes:
+        # Podman socket path (macOS with Podman)
+        - /Users/jatroy/.local/share/containers/podman/machine/podman.sock:/var/run/docker.sock:ro
+        - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      networks:
+        hass:
+          ipv4_address: 172.16.166.10
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.traefik.rule=Host(`traefik.${DOMAIN}`)"
+        - "traefik.http.routers.traefik.entrypoints=web"
+        - "traefik.http.routers.traefik.service=api@internal"
+
+    adguard:
+      container_name: adguard
+      image: adguard/adguardhome:latest
+      hostname: adguard.hass
+      environment:
+        - TZ=Europe/Dublin
+      volumes:
+        - adguard-work:/opt/adguardhome/work
+        - adguard-conf:/opt/adguardhome/conf
+      ports:
+        # Port 53 conflicts with macOS system DNS, using 5380 instead
+        # Configure devices to use port 5380 or set up port forwarding
+        - '5380:53/tcp'
+        - '5380:53/udp'
+        - '3000:3000/tcp'
+        - '853:853/tcp'
+        - '784:784/udp'
+        - '8853:8853/udp'
+        - '5443:5443/tcp'
+        - '5443:5443/udp'
+      networks:
+        hass:
+          # http://localhost:3000/install.html
+          ipv4_address: 172.16.166.12
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.adguard.rule=Host(`adguard.${DOMAIN}`)"
+        - "traefik.http.routers.adguard.entrypoints=web"
+        - "traefik.http.services.adguard.loadbalancer.server.port=3000"
+
     mariadb:
       image: mariadb:10.7.3
       #    build: images/mariadb
@@ -34,8 +91,10 @@ services:
         - /etc/localtime:/etc/localtime:ro
         # Local path where your home assistant config will be stored
         - ./config:/config
-        - /var/run/docker.sock:/var/run/docker.sock
-        - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
+        # Podman socket path (macOS with Podman)
+        - /Users/jatroy/.local/share/containers/podman/machine/podman.sock:/var/run/docker.sock
+        # D-Bus socket mount (Linux only, not available on macOS)
+        # - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket
 
       environment:
         - HASS_DB_CONNECTION=mysql://${HASS_DB_USER}:${HASS_DB_PASSWORD}@${HASS_DB_HOST}/${HASS_DB_NAME}
@@ -44,14 +103,164 @@ services:
         - TZ=Europe/Dublin
       depends_on:
         - mariadb
+        - traefik
       ports:
         - '8123:8123'
       networks:
         hass:
           ipv4_address: 172.16.166.100
       extra_hosts: *default-hosts
-      links:
-        - "mariadb:hass_db"
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.homeassistant.rule=Host(`hass.${DOMAIN}`)"
+        - "traefik.http.routers.homeassistant.entrypoints=web"
+        - "traefik.http.services.homeassistant.loadbalancer.server.port=8123"
+
+    jellyfin:
+      container_name: jellyfin
+      image: linuxserver/jellyfin:latest
+      hostname: jellyfin.hass
+      environment:
+        - PUID=${LOCAL_USER}
+        - PGID=${LOCAL_GROUP}
+        - TZ=Europe/Dublin
+      volumes:
+        - jellyfin-config:/config
+        - jellyfin-cache:/cache
+        - ${JELLYFIN_MEDIA_PATH}:/media
+      ports:
+        - '8096:8096'
+        - '8920:8920'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.101
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.${DOMAIN}`)"
+        - "traefik.http.routers.jellyfin.entrypoints=web"
+        - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
+
+    plex:
+      container_name: plex
+      image: linuxserver/plex:latest
+      hostname: plex.hass
+      environment:
+        - PUID=${LOCAL_USER}
+        - PGID=${LOCAL_GROUP}
+        - TZ=Europe/Dublin
+        - VERSION=docker
+        - PLEX_CLAIM=${PLEX_CLAIM}
+      volumes:
+        - plex-config:/config
+        - ${PLEX_MEDIA_PATH}:/media
+        - plex-transcode:/transcode
+      ports:
+        - '32400:32400'
+        - '1900:1900/udp'
+        - '3005:3005'
+        # Port 5353 conflicts with macOS mDNSResponder (Bonjour)
+        # - '5353:5353/udp'
+        - '8324:8324'
+        - '32410:32410/udp'
+        - '32412:32412/udp'
+        - '32413:32413/udp'
+        - '32414:32414/udp'
+        - '32469:32469'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.102
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.plex.rule=Host(`plex.${DOMAIN}`)"
+        - "traefik.http.routers.plex.entrypoints=web"
+        - "traefik.http.services.plex.loadbalancer.server.port=32400"
+
+    sonarr:
+      container_name: sonarr
+      image: linuxserver/sonarr:latest
+      hostname: sonarr.hass
+      environment:
+        - PUID=${LOCAL_USER}
+        - PGID=${LOCAL_GROUP}
+        - TZ=Europe/Dublin
+      volumes:
+        - sonarr-config:/config
+        - ${SONARR_TV_PATH}:/tv
+        - ${SONARR_DOWNLOADS_PATH}:/downloads
+      ports:
+        - '8989:8989'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.103
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.sonarr.rule=Host(`sonarr.${DOMAIN}`)"
+        - "traefik.http.routers.sonarr.entrypoints=web"
+        - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
+
+    transmission:
+      container_name: transmission
+      image: linuxserver/transmission:latest
+      hostname: transmission.hass
+      environment:
+        - PUID=${LOCAL_USER}
+        - PGID=${LOCAL_GROUP}
+        - TZ=Europe/Dublin
+        - TRANSMISSION_WEB_HOME=/transmission-web-control/
+        - USER=${TRANSMISSION_USER}
+        - PASS=${TRANSMISSION_PASS}
+      volumes:
+        - transmission-config:/config
+        - ${TRANSMISSION_DOWNLOADS_PATH}:/downloads
+        - ${TRANSMISSION_WATCH_PATH}:/watch
+      ports:
+        - '9091:9091'
+        - '51413:51413'
+        - '51413:51413/udp'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.104
+      restart: unless-stopped
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.transmission.rule=Host(`transmission.${DOMAIN}`)"
+        - "traefik.http.routers.transmission.entrypoints=web"
+        - "traefik.http.services.transmission.loadbalancer.server.port=9091"
+
+    tailscale:
+      container_name: tailscale
+      image: tailscale/tailscale:latest
+      hostname: homeserver
+      environment:
+        - TS_AUTHKEY=${TAILSCALE_AUTHKEY}
+        - TS_STATE_DIR=/var/lib/tailscale
+        - TS_EXTRA_ARGS=${TAILSCALE_EXTRA_ARGS}
+        - TS_SERVE_CONFIG=/config/serve-config.json
+        # OPTION 1: Tailscale HTTPS (Current Setup)
+        # After container starts, enable HTTPS in Tailscale admin console:
+        # 1. Go to https://login.tailscale.com/admin/machines
+        # 2. Find this machine (homeserver)
+        # 3. Click "Enable HTTPS"
+        # Services will be available at: https://homeserver.TAILNET.ts.net:PORT
+        #
+        # OPTION 2: Traefik + Let's Encrypt + Tailscale (Future Enhancement)
+        # For custom subdomains like https://hass.TAILNET.ts.net:
+        # 1. Uncomment TS_CERT_DOMAIN below
+        # 2. Update traefik.yml to use Let's Encrypt DNS challenge
+        # 3. Configure Traefik to use Tailscale certs or get its own
+        # 4. See CLAUDE.md section "Advanced: Traefik + Let's Encrypt"
+        # - TS_CERT_DOMAIN=${TAILSCALE_CERT_DOMAIN}
+      volumes:
+        - tailscale-state:/var/lib/tailscale
+        - /dev/net/tun:/dev/net/tun
+      cap_add:
+        - NET_ADMIN
+        - SYS_MODULE
+      network_mode: host
+      restart: unless-stopped
 
 
 networks:
@@ -63,4 +272,13 @@ networks:
 
 volumes:
   hass-mariadb:
+  adguard-work:
+  adguard-conf:
+  jellyfin-config:
+  jellyfin-cache:
+  plex-config:
+  plex-transcode:
+  sonarr-config:
+  transmission-config:
+  tailscale-state:
 

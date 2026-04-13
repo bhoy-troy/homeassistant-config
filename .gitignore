@@ -14,6 +14,8 @@ config/home-assistant_v2.db-wal
 
 .env
 
+# Traefik SSL certificates (if Let's Encrypt is enabled)
+traefik/acme.json
 
 /config/.storage/
 /config/.cloud/
