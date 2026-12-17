@@ -17,6 +17,10 @@ config/home-assistant_v2.db-wal
 # Traefik SSL certificates (if Let's Encrypt is enabled)
 traefik/acme.json
 
+# Ansible vault (encrypted secrets)
+ansible/group_vars/all/vault.yml
+ansible/.vault_pass
+
 /config/.storage/
 /config/.cloud/
 /config/.cache/
