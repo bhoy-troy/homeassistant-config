@@ -1,0 +1,39 @@
+---
+- name: Check if tailscaled exists
+  stat:
+    path: /usr/sbin/tailscaled
+  register: tailscaled_bin
+
+- name: Install Tailscale via official script
+  shell: curl -fsSL https://tailscale.com/install.sh | sh
+  when: not tailscaled_bin.stat.exists
+  changed_when: true
+
+- name: Enable and start tailscaled
+  systemd:
+    name: tailscaled
+    enabled: true
+    state: started
+
+- name: Set operator
+  command: "tailscale set --operator={{ ansible_user }}"
+
+- name: Enable Tailscale SSH
+  command: "tailscale set --ssh"
+
+- name: Check Tailscale status
+  command: tailscale status --json
+  register: ts_status
+  failed_when: false
+  changed_when: false
+
+- name: Bring Tailscale up
+  shell: >-
+    tailscale up
+    --auth-key {{ vault_tailscale_authkey | quote }}
+    --hostname {{ tailscale_hostname | quote }}
+    {{ vault_tailscale_extra_args | default('') }}
+  no_log: true
+  when: >
+    ts_status.rc != 0 or
+    (ts_status.stdout | from_json).BackendState | default('') != 'Running'

@@ -1,0 +1,35 @@
+---
+- name: Install Backblaze B2 CLI
+  pip:
+    name: b2
+    state: present
+
+- name: Authorize B2
+  command: >-
+    b2 authorize-account
+    {{ vault_backblaze_key_id }}
+    {{ vault_backblaze_app_key }}
+  no_log: true
+  changed_when: false
+
+- name: Create backup directory
+  file:
+    path: "{{ backup_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    mode: "0700"
+
+- name: Deploy backup script
+  template:
+    src: backup.sh.j2
+    dest: "{{ backup_dir }}/backup.sh"
+    owner: "{{ ansible_user }}"
+    mode: "0700"
+
+- name: Create backup cron job
+  cron:
+    name: "homeserver backup"
+    job: "{{ backup_dir }}/backup.sh >> {{ backup_dir }}/backup.log 2>&1"
+    minute: "0"
+    hour: "3"
+    user: "{{ ansible_user }}"

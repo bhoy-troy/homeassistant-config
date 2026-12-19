@@ -1,0 +1,4 @@
+apt_packages:
+  - vim
+  - tmux
+  - net-tools

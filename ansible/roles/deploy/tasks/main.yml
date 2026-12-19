@@ -1,0 +1,40 @@
+---
+- name: Create deploy directory
+  file:
+    path: "{{ deploy_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Copy docker-compose.yml
+  copy:
+    src: "{{ playbook_dir }}/../docker-compose.yml"
+    dest: "{{ deploy_dir }}/docker-compose.yml"
+    owner: "{{ ansible_user }}"
+    mode: "0644"
+  notify: restart compose
+
+- name: Copy Home Assistant config
+  synchronize:
+    src: "{{ playbook_dir }}/../config/"
+    dest: "{{ deploy_dir }}/config/"
+    delete: false
+    rsync_opts:
+      - "--exclude=.storage"
+      - "--exclude=home-assistant.log*"
+      - "--exclude=home-assistant_v2.db*"
+  notify: restart compose
+
+- name: Template .env file
+  template:
+    src: env.j2
+    dest: "{{ deploy_dir }}/.env"
+    owner: "{{ ansible_user }}"
+    mode: "0600"
+  notify: restart compose
+
+- name: Start compose stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ deploy_dir }}"
+    state: present

@@ -1,0 +1,36 @@
+---
+# Prefer a stable /dev/disk/by-id/... path over /dev/sdX.
+storage_device: ""
+storage_partition: "{{ storage_device }}1"
+storage_mountpoint: /srv/storage
+storage_filesystem: ext4
+storage_mount_options: defaults,noatime
+storage_owner: "{{ ansible_user }}"
+storage_group: "{{ ansible_user }}"
+storage_directory_mode: "2775"
+
+# Destructive operations are opt-in. Keep both false for an existing data disk.
+storage_create_partition: false
+storage_create_filesystem: false
+storage_partition_number: 1
+storage_partition_start: 1MiB
+storage_partition_end: 100%
+
+storage_directories:
+  - appdata/jellyfin
+  - appdata/plex
+  - appdata/sonarr
+  - appdata/radarr
+  - appdata/transmission
+  - appdata/jellyseerr
+  - backups/databases
+  - backups/docker
+  - backups/home-assistant
+  - downloads/complete
+  - downloads/incomplete
+  - downloads/watch
+  - media/movies
+  - media/tv
+  - media/music
+  - media/photos
+  - shared

@@ -1,0 +1,21 @@
+---
+- name: Provision home server
+  hosts: all
+  gather_facts: true
+  strategy: free
+
+  roles:
+    - role: apt
+      tags: [apt]
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: storage
+      tags: [storage]
+    - role: tailscale
+      tags: [tailscale]
+    - role: deploy
+      tags: [deploy]
+    - role: backup
+      tags: [backup]

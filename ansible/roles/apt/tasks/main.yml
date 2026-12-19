@@ -1,0 +1,42 @@
+---
+- name: Ensure dpkg is not mid-configuration
+  command: dpkg --configure -a
+  changed_when: false
+  failed_when: false
+
+- name: Attempt to fix broken dependencies
+  apt:
+    update_cache: true
+    state: fixed
+  register: apt_fix
+
+- name: Run apt-get --fix-broken install
+  command: apt --fix-broken install -y
+  when: apt_fix is not changed
+  register: fixbroken_cmd
+  changed_when: "'0 upgraded' not in fixbroken_cmd.stdout"
+  failed_when: fixbroken_cmd.rc not in [0]
+
+- name: Update apt cache
+  apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade packages (safe)
+  apt:
+    upgrade: safe
+
+- name: Install extra packages
+  apt:
+    name: "{{ apt_packages }}"
+    state: present
+  when: apt_packages | length > 0
+
+- name: Autoremove orphaned packages
+  apt:
+    autoremove: true
+    purge: true
+
+- name: Autoclean package cache
+  apt:
+    autoclean: true

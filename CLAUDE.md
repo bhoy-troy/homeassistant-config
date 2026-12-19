@@ -19,6 +19,11 @@ Dockerized Home Assistant stack on Ubuntu with Docker, exposed via **Cloudflare 
 | **sonarr** | .103 | 8989 | `sonarr.james-troy.com` |
 | **transmission** | .104 | 9091 | `transmission.james-troy.com` |
 | **uptime-kuma** | .105 | 3001 | `uptime.james-troy.com` |
+| **threadfin** | .107 | 34400 | — |
+| **radarr** | .108 | 7878 | `radarr.james-troy.com` |
+| **portainer** | .109 | 9000 | `portainer.james-troy.com` |
+| **jellyseerr** | .110 | 5055 | `jellyseerr.james-troy.com` |
+| **crowdsec** | .3 | 8080 (LAPI) | — |
 | **tailscale** | host network | — | — |
 
 All IPs in 172.16.166.x on `hass_network` bridge (172.16.166.0/24).
@@ -40,7 +45,7 @@ All defined in `.env`. See `sample.env` for the full list with comments. Key gro
 - **MYSQL_\*/HASS_DB_\*** — MariaDB credentials and connection string
 - **MQTT_\*** — CloudAMQP/LavinMQ broker credentials
 - **JELLYFIN_MEDIA_PATH, PLEX_MEDIA_PATH, PLEX_CLAIM** — media paths
-- **SONARR_\*/TRANSMISSION_\*** — download paths and credentials (must share same downloads directory)
+- **SONARR_\*/RADARR_\*/TRANSMISSION_\*** — download paths and credentials (must share same downloads directory)
 - **TAILSCALE_AUTHKEY, TAILSCALE_EXTRA_ARGS** — VPN auth
 - **BACKBLAZE_\*** — B2 backup credentials
 - **HEALTHCHECKS_PING_URL** — backup monitoring ping
@@ -74,7 +79,10 @@ ansible-playbook site.yml --check                       # dry run
 - **Tailscale** runs in host network mode for private VPN access to all services.
 - **HA recorder** uses MariaDB via `!secret recorder_db_url` → `!env_var HASS_DB_CONNECTION`
 - **MQTT** connects to external CloudAMQP LavinMQ instance; discovery enabled with prefix `homeassistant`
-- **Sonarr ↔ Transmission**: both mount the same downloads path
+- **Sonarr/Radarr ↔ Transmission**: all mount the same downloads path; Radarr handles movies, Sonarr handles TV
+- **Jellyseerr** provides a request UI for Jellyfin users → routes to Sonarr/Radarr
+- **Portainer** manages Docker via web UI (read-only socket access)
+- **CrowdSec** reads host and container logs for intrusion detection; needs a bouncer configured separately (firewall or Cloudflare)
 - **Uptime Kuma** monitors all services internally; can alert via ntfy.sh
 - **Backups**: daily cron (3am) dumps MariaDB + tars config → uploads to Backblaze B2, pings Healthchecks.io
 
@@ -86,6 +94,8 @@ ansible-playbook site.yml --check                       # dry run
 | `docker` | Docker CE + compose plugin from official apt repo |
 | `tailscale` | Install + join tailnet |
 | `deploy` | Copy compose files, template .env from vault, `docker compose up` |
+| `apt` | dpkg repair, apt upgrade, extra packages |
+| `storage` | Partition, format and mount HDD at /srv/storage |
 | `backup` | Backblaze B2 CLI, backup script, cron job |
 
 Secrets stored in `ansible/group_vars/all/vault.yml` (ansible-vault encrypted). See `vault.yml.example` for the template.

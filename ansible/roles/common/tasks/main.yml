@@ -1,0 +1,85 @@
+---
+- name: Update apt cache
+  apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  apt:
+    name:
+      - curl
+      - jq
+      - htop
+      - unzip
+      - git
+      - ufw
+      - ca-certificates
+      - gnupg
+    state: present
+
+- name: Set timezone
+  timezone:
+    name: "{{ system_timezone }}"
+
+- name: Configure UFW defaults
+  ufw:
+    direction: incoming
+    policy: deny
+
+- name: Allow SSH
+  ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Allow service ports
+  ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "8123"   # Home Assistant
+    - "8096"   # Jellyfin
+    - "32400"  # Plex
+    - "9091"   # Transmission
+    - "8989"   # Sonarr
+    - "3001"   # Uptime Kuma
+    - "3000"   # AdGuard setup
+    - "5380"   # AdGuard DNS
+    - "7878"   # Radarr
+    - "9000"   # Portainer
+    - "5055"   # Jellyseerr
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+
+- name: Compute home dir
+  set_fact:
+    home_dir: "{{ (user == 'root') | ternary('/root', '/home/' ~ user) }}"
+
+- name: Copy .bashrc
+  copy:
+    src: bashrc
+    dest: "{{ home_dir }}/.bashrc"
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: '0644'
+    backup: true
+
+- name: Copy .tmux.conf
+  copy:
+    src: tmux.conf
+    dest: "{{ home_dir }}/.tmux.conf"
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: '0644'
+    backup: true
+
+- name: Copy .vimrc
+  copy:
+    src: vimrc
+    dest: "{{ home_dir }}/.vimrc"
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: '0644'

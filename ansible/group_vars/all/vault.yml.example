@@ -1,0 +1,56 @@
+# Copy to vault.yml and encrypt: ansible-vault encrypt group_vars/all/vault.yml
+#
+# Database
+vault_mysql_root_password: changeme
+vault_hass_db_name: homeassistant
+vault_hass_db_user: hass
+vault_hass_db_password: changeme
+vault_hass_db_host: mariadb.hass
+
+# MQTT (CloudAMQP)
+vault_mqtt_broker: your-instance.cloudamqp.com
+vault_mqtt_port: "1883"
+vault_mqtt_username: your-username
+vault_mqtt_password: your-password
+
+# Cloudflare Tunnel
+vault_cloudflare_tunnel_token: your-tunnel-token
+
+# Application data (HDD)
+vault_appdata_path: /srv/storage/appdata
+
+# Media paths (HDD mounted at /srv/storage)
+vault_jellyfin_media_path: /srv/storage/media
+vault_plex_media_path: /srv/storage/media
+vault_plex_claim: claim-xxxxxxxxxxxxxx
+
+# Downloads (HDD mounted at /srv/storage)
+vault_sonarr_tv_path: /srv/storage/media/tv
+vault_sonarr_downloads_path: /srv/storage/downloads
+vault_transmission_downloads_path: /srv/storage/downloads
+vault_transmission_watch_path: /srv/storage/downloads/watch
+vault_transmission_user: admin
+vault_transmission_pass: changeme
+
+# Radarr
+vault_radarr_movies_path: /srv/storage/media/movies
+vault_radarr_downloads_path: /srv/storage/downloads
+
+# Tailscale
+vault_tailscale_authkey: tskey-auth-xxxxxxxxxxxxxx
+vault_tailscale_extra_args: "--advertise-exit-node"
+
+# Backblaze B2
+vault_backblaze_key_id: your-key-id
+vault_backblaze_app_key: your-app-key
+vault_backblaze_bucket: homeserver-backups
+
+# Healthchecks.io
+vault_healthchecks_ping_url: https://hc-ping.com/your-uuid
+
+# ntfy.sh
+vault_ntfy_topic: homeserver-alerts
+
+# Container permissions
+vault_local_user: "1000"
+vault_local_group: "1000"

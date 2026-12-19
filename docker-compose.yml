@@ -20,6 +20,8 @@ services:
         - home-assistant
         - jellyfin
         - plex
+        - radarr
+        - jellyseerr
 
 #    adguard:
 #      container_name: adguard
@@ -92,8 +94,8 @@ services:
         - PGID=${LOCAL_GROUP}
         - TZ=Europe/Dublin
       volumes:
-        - jellyfin-config:/config
-        - jellyfin-cache:/cache
+        - ${APPDATA_PATH}/jellyfin:/config
+        - ${APPDATA_PATH}/jellyfin/cache:/cache
         - ${JELLYFIN_MEDIA_PATH}:/media
       ports:
         - '8096:8096'
@@ -114,7 +116,7 @@ services:
         - VERSION=docker
         - PLEX_CLAIM=${PLEX_CLAIM}
       volumes:
-        - plex-config:/config
+        - ${APPDATA_PATH}/plex:/config
         - ${PLEX_MEDIA_PATH}:/media
         - plex-transcode:/transcode
       ports:
@@ -143,7 +145,7 @@ services:
         - PGID=${LOCAL_GROUP}
         - TZ=Europe/Dublin
       volumes:
-        - sonarr-config:/config
+        - ${APPDATA_PATH}/sonarr:/config
         - ${SONARR_TV_PATH}:/tv
         - ${SONARR_DOWNLOADS_PATH}:/downloads
       ports:
@@ -165,7 +167,7 @@ services:
         - USER=${TRANSMISSION_USER}
         - PASS=${TRANSMISSION_PASS}
       volumes:
-        - transmission-config:/config
+        - ${APPDATA_PATH}/transmission:/config
         - ${TRANSMISSION_DOWNLOADS_PATH}:/downloads
         - ${TRANSMISSION_WATCH_PATH}:/watch
       ports:
@@ -208,6 +210,74 @@ services:
           ipv4_address: 172.16.166.107
       restart: unless-stopped
 
+    radarr:
+      container_name: radarr
+      image: linuxserver/radarr:latest
+      hostname: radarr.hass
+      environment:
+        - PUID=${LOCAL_USER}
+        - PGID=${LOCAL_GROUP}
+        - TZ=Europe/Dublin
+      volumes:
+        - ${APPDATA_PATH}/radarr:/config
+        - ${RADARR_MOVIES_PATH}:/movies
+        - ${RADARR_DOWNLOADS_PATH}:/downloads
+      ports:
+        - '7878:7878'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.108
+      restart: unless-stopped
+
+    portainer:
+      container_name: portainer
+      image: portainer/portainer-ce:latest
+      hostname: portainer.hass
+      volumes:
+        - portainer-data:/data
+        - /var/run/docker.sock:/var/run/docker.sock:ro
+      ports:
+        - '9000:9000'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.109
+      restart: unless-stopped
+
+    jellyseerr:
+      container_name: jellyseerr
+      image: fallenbagel/jellyseerr:latest
+      hostname: jellyseerr.hass
+      environment:
+        - TZ=Europe/Dublin
+      volumes:
+        - ${APPDATA_PATH}/jellyseerr:/app/config
+      ports:
+        - '5055:5055'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.110
+      restart: unless-stopped
+
+    crowdsec:
+      container_name: crowdsec
+      image: crowdsecurity/crowdsec:latest
+      hostname: crowdsec.hass
+      environment:
+        - TZ=Europe/Dublin
+        - COLLECTIONS=crowdsecurity/linux crowdsecurity/sshd
+        - GID=${LOCAL_GROUP}
+      volumes:
+        - crowdsec-config:/etc/crowdsec
+        - crowdsec-data:/var/lib/crowdsec/data
+        - /var/log:/var/log:ro
+        - /var/run/docker.sock:/var/run/docker.sock:ro
+      ports:
+        - '8080:8080'
+      networks:
+        hass:
+          ipv4_address: 172.16.166.3
+      restart: unless-stopped
+
     tailscale:
       container_name: tailscale
       image: tailscale/tailscale:latest
@@ -238,15 +308,10 @@ volumes:
   hass-mariadb:
   adguard-work:
   adguard-conf:
-  jellyfin-config:
-  jellyfin-cache:
-  plex-config:
   plex-transcode:
-  sonarr-config:
-  transmission-config:
   tailscale-state:
   uptime-kuma-data:
   threadfin-config:
-
-
-  #docker run cloudflare/cloudflared:latest tunnel --no-autoupdate run --token eyJhIjoiMWQ5YjI4MDNiMDM0OTU3YmY1M2Y0ZGE1ZGYyZTMwOGIiLCJ0IjoiMWRhMjBkMDMtNDhhYi00NDcxLWFlM2UtMzc3NDA3NDk4YTVhIiwicyI6IllqVmtZelUxTVRrdE5qSmpNUzAwT1RGbUxUbGtZVEF0WXpRME4ySXdaV1U0TVdVNSJ9
+  portainer-data:
+  crowdsec-config:
+  crowdsec-data:

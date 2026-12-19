@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: homelab_storage
+  author: homelab
+  description: Safely configure and mount a dedicated homelab HDD for Docker volumes
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+dependencies: []
