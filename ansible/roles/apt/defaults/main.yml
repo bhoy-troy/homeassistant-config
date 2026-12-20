@@ -2,3 +2,7 @@ apt_packages:
   - vim
   - tmux
   - net-tools
+  - ca-certificates
+  - curl
+  - htop
+  
