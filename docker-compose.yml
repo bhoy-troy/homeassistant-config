@@ -282,23 +282,23 @@ services:
           ipv4_address: 172.16.166.3
       restart: unless-stopped
 
-    tailscale:
-      container_name: tailscale
-      image: tailscale/tailscale:latest
-      hostname: homeserver
-      environment:
-        - TS_AUTHKEY=${TAILSCALE_AUTHKEY}
-        - TS_STATE_DIR=/var/lib/tailscale
-        - TS_EXTRA_ARGS=${TAILSCALE_EXTRA_ARGS}
-        - TS_SERVE_CONFIG=/config/serve-config.json
-      volumes:
-        - tailscale-state:/var/lib/tailscale
-        - /dev/net/tun:/dev/net/tun
-      cap_add:
-        - NET_ADMIN
-        - SYS_MODULE
-      network_mode: host
-      restart: unless-stopped
+#    tailscale:
+#      container_name: tailscale
+#      image: tailscale/tailscale:latest
+#      hostname: homeserver
+#      environment:
+#        - TS_AUTHKEY=${TAILSCALE_AUTHKEY}
+#        - TS_STATE_DIR=/var/lib/tailscale
+#        - TS_EXTRA_ARGS=${TAILSCALE_EXTRA_ARGS}
+#        - TS_SERVE_CONFIG=/config/serve-config.json
+#      volumes:
+#        - tailscale-state:/var/lib/tailscale
+#        - /dev/net/tun:/dev/net/tun
+#      cap_add:
+#        - NET_ADMIN
+#        - SYS_MODULE
+#      network_mode: host
+#      restart: unless-stopped
 
 
 networks:
