@@ -8,16 +8,10 @@ docker_users:
 # Storage (Disk 2 — HDD)
 # Set storage_device after running: lsblk -o NAME,SIZE,MODEL,TYPE
 # Use a stable path, e.g. /dev/disk/by-id/ata-WDC_WD10EZEX-00WN4A0_WD-xxxxx
-storage_partition: /dev/disk/by-id/ata-WDC_WD5000AAKX-07U6AA1_WD-WCC2E3NJ8CR21
 storage_device: /dev/disk/by-id/ata-WDC_WD5000AAKX-07U6AA1_WD-WCC2E3NJ8CR2
 storage_mountpoint: /srv/storage
-storage_partition_path: "{{ storage_partition | default(storage_device ~ '-part' ~ (storage_partition_number | default(1))) }}"
-storage_partition_number: 1
 storage_owner: "{{ vault_local_user }}"
 storage_group: "{{ vault_local_group }}"
-# Set both to true on first run against an empty disk, then set back to false
-storage_create_partition: false
-storage_create_filesystem: false
 
 # Tailscale
 tailscale_hostname: homeserver

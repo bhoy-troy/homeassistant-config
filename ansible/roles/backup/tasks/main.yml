@@ -1,7 +1,7 @@
 ---
 - name: Install Backblaze B2 CLI
-  pip:
-    name: b2
+  ansible.builtin.apt:
+    name: backblaze-b2
     state: present
 
 - name: Authorize B2

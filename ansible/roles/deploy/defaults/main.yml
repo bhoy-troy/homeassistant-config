@@ -1,2 +1,4 @@
 ---
+deploy_repo: https://github.com/bhoy-troy/-homeassistant-config.git
+deploy_branch: master
 deploy_dir: /opt/homeserver

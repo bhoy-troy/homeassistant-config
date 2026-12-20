@@ -73,6 +73,10 @@ services:
         - /var/run/docker.sock:/var/run/docker.sock
       environment:
         - HASS_DB_CONNECTION=mysql://${HASS_DB_USER}:${HASS_DB_PASSWORD}@${HASS_DB_HOST}/${HASS_DB_NAME}
+        - MQTT_BROKER=${MQTT_BROKER}
+        - MQTT_PORT=${MQTT_PORT}
+        - MQTT_USERNAME=${MQTT_USERNAME}
+        - MQTT_PASSWORD=${MQTT_PASSWORD}
         - PUID=${LOCAL_USER}
         - PGID=${LOCAL_GROUP}
         - TZ=Europe/Dublin

@@ -6,11 +6,8 @@
       - storage_device.startswith('/dev/')
       - storage_mountpoint is match('^/')
       - storage_filesystem in ['ext4', 'xfs']
-      - not (storage_create_filesystem | bool)
-        or (storage_create_partition | bool or storage_partition | length > 0)
     fail_msg: >-
       Set storage_device to a stable disk path (preferably /dev/disk/by-id/...).
-      Review partition/filesystem creation flags before proceeding.
 
 - name: Install storage utilities
   ansible.builtin.apt:
@@ -71,26 +68,21 @@
     fail_msg: "storage_device={{ storage_device }} does not exist or is not a block device."
 
 # -----------------------------------------------------------------------------
-# Optional: wipe old signatures
+# Auto-detect: does the partition already exist?
 # -----------------------------------------------------------------------------
-- name: Check for existing signatures on target disk
-  ansible.builtin.command:
-    argv: [wipefs, --noheadings, "{{ storage_device }}"]
-  register: storage_wipefs_check
-  changed_when: false
-  failed_when: false
+- name: Derive partition path
+  ansible.builtin.set_fact:
+    storage_partition_path: >-
+      {{ storage_partition
+         if storage_partition | length > 0
+         else storage_device ~ '-part' ~ storage_partition_number }}
 
-- name: Wipe existing signatures on target disk
-  ansible.builtin.command:
-    argv: [wipefs, -a, "{{ storage_device }}"]
-  when:
-    - storage_wipe_signatures | bool
-    - storage_wipefs_check.stdout | trim | length > 0
-  changed_when: true
+- name: Stat target partition
+  ansible.builtin.stat:
+    path: "{{ storage_partition_path }}"
+    follow: true
+  register: storage_partition_stat
 
-# -----------------------------------------------------------------------------
-# Optional: partition creation
-# -----------------------------------------------------------------------------
 - name: Create GPT partition table and data partition
   community.general.parted:
     device: "{{ storage_device }}"
@@ -99,22 +91,15 @@
     part_start: "{{ storage_partition_start }}"
     part_end: "{{ storage_partition_end }}"
     state: present
-  when: storage_create_partition | bool
+  when: not storage_partition_stat.stat.exists | default(false)
 
 - name: Wait for partition device to settle
   ansible.builtin.command:
     argv: [udevadm, settle]
   changed_when: false
-  when: storage_create_partition | bool
+  when: not storage_partition_stat.stat.exists | default(false)
 
-- name: Derive partition path
-  ansible.builtin.set_fact:
-    storage_partition_path: >-
-      {{ storage_partition
-         if storage_partition | length > 0
-         else storage_device ~ '-part' ~ storage_partition_number }}
-
-- name: Stat target partition (follow symlinks)
+- name: Re-stat partition after creation
   ansible.builtin.stat:
     path: "{{ storage_partition_path }}"
     follow: true
@@ -126,18 +111,24 @@
       - storage_partition_stat.stat.exists
       - storage_partition_stat.stat.isblk | default(false)
     fail_msg: >-
-      Partition {{ storage_partition_path }} not found.
-      Check storage_partition or enable storage_create_partition.
+      Partition {{ storage_partition_path }} not found after creation attempt.
 
 # -----------------------------------------------------------------------------
-# Optional: filesystem creation
+# Auto-detect: does the partition have a filesystem?
 # -----------------------------------------------------------------------------
-- name: Create filesystem (opt-in; never force-overwrites)
+- name: Check for existing filesystem
+  ansible.builtin.command:
+    argv: [blkid, -s, TYPE, -o, value, "{{ storage_partition_path }}"]
+  register: storage_existing_fs
+  changed_when: false
+  failed_when: false
+
+- name: Create filesystem if none exists
   community.general.filesystem:
     dev: "{{ storage_partition_path }}"
     fstype: "{{ storage_filesystem }}"
     force: false
-  when: storage_create_filesystem | bool
+  when: storage_existing_fs.stdout | trim | length == 0
 
 # -----------------------------------------------------------------------------
 # Resolve UUID and mount
@@ -154,7 +145,6 @@
       - storage_blkid.stdout | trim | length > 0
     fail_msg: >-
       {{ storage_partition_path }} has no detectable filesystem.
-      Set storage_create_filesystem=true only after verifying the target disk is empty.
 
 - name: Ensure mountpoint exists
   ansible.builtin.file:
