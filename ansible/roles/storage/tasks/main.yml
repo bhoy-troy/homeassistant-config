@@ -3,9 +3,11 @@
   ansible.builtin.assert:
     that:
       - storage_device | length > 0
-      - storage_mountpoint.startswith('/')
+      - storage_device.startswith('/dev/')
+      - storage_mountpoint is match('^/')
       - storage_filesystem in ['ext4', 'xfs']
-      - not (storage_create_filesystem | bool) or (storage_create_partition | bool or storage_partition | length > 0)
+      - not (storage_create_filesystem | bool)
+        or (storage_create_partition | bool or storage_partition | length > 0)
     fail_msg: >-
       Set storage_device to a stable disk path (preferably /dev/disk/by-id/...).
       Review partition/filesystem creation flags before proceeding.
@@ -20,35 +22,76 @@
     state: present
     update_cache: true
 
-- name: Resolve target disk
+# -----------------------------------------------------------------------------
+# Safety: refuse to touch the disk that backs /
+# -----------------------------------------------------------------------------
+- name: Resolve root filesystem source
+  ansible.builtin.command:
+    argv: [findmnt, -n, -o, SOURCE, --, /]
+  register: storage_root_source
+  changed_when: false
+  failed_when: false
+
+- name: Resolve target disk real path
+  ansible.builtin.command:
+    argv: [readlink, -f, "{{ storage_device }}"]
+  register: storage_target_real
+  changed_when: false
+
+- name: Resolve root source real path
+  ansible.builtin.command:
+    argv: [readlink, -f, "{{ storage_root_source.stdout | trim }}"]
+  register: storage_root_real
+  changed_when: false
+  failed_when: false
+
+- name: Refuse to operate on the root filesystem device
+  ansible.builtin.assert:
+    that:
+      - storage_root_real.stdout | default('') | trim == ''
+        or not (storage_root_real.stdout | trim).startswith(storage_target_real.stdout | trim)
+    fail_msg: >-
+      storage_device={{ storage_device }} (resolved: {{ storage_target_real.stdout }})
+      backs the root filesystem ({{ storage_root_source.stdout }}). Refusing to continue.
+
+# -----------------------------------------------------------------------------
+# Validate the target disk
+# -----------------------------------------------------------------------------
+- name: Stat target disk (follow symlinks)
   ansible.builtin.stat:
     path: "{{ storage_device }}"
+    follow: true
   register: storage_disk_stat
 
-- name: Ensure target disk exists and is a block device
+- name: Assert target disk is a block device
   ansible.builtin.assert:
     that:
       - storage_disk_stat.stat.exists
       - storage_disk_stat.stat.isblk | default(false)
     fail_msg: "storage_device={{ storage_device }} does not exist or is not a block device."
 
-- name: Refuse to operate on the root filesystem device
-  ansible.builtin.shell: |
-    set -o pipefail
-    root_source="$(findmnt -n -o SOURCE / | sed 's/\[.*$//')"
-    target_real="$(readlink -f {{ storage_device | quote }})"
-    root_real="$(readlink -f "$root_source" 2>/dev/null || true)"
-    case "$root_real" in
-      "$target_real"|"$target_real"*)
-        echo "Target disk backs /"
-        exit 1
-        ;;
-    esac
-  args:
-    executable: /bin/bash
+# -----------------------------------------------------------------------------
+# Optional: wipe old signatures
+# -----------------------------------------------------------------------------
+- name: Check for existing signatures on target disk
+  ansible.builtin.command:
+    argv: [wipefs, --noheadings, "{{ storage_device }}"]
+  register: storage_wipefs_check
   changed_when: false
+  failed_when: false
 
-- name: Create GPT partition table and data partition (opt-in)
+- name: Wipe existing signatures on target disk
+  ansible.builtin.command:
+    argv: [wipefs, -a, "{{ storage_device }}"]
+  when:
+    - storage_wipe_signatures | bool
+    - storage_wipefs_check.stdout | trim | length > 0
+  changed_when: true
+
+# -----------------------------------------------------------------------------
+# Optional: partition creation
+# -----------------------------------------------------------------------------
+- name: Create GPT partition table and data partition
   community.general.parted:
     device: "{{ storage_device }}"
     label: gpt
@@ -58,52 +101,62 @@
     state: present
   when: storage_create_partition | bool
 
-- name: Wait for partition device
+- name: Wait for partition device to settle
   ansible.builtin.command:
-    argv:
-      - udevadm
-      - settle
+    argv: [udevadm, settle]
   changed_when: false
   when: storage_create_partition | bool
 
-- name: Check target partition
+- name: Derive partition path
+  ansible.builtin.set_fact:
+    storage_partition_path: >-
+      {{ storage_partition
+         if storage_partition | length > 0
+         else storage_device ~ '-part' ~ storage_partition_number }}
+
+- name: Stat target partition (follow symlinks)
   ansible.builtin.stat:
-    path: "{{ storage_partition }}"
+    path: "{{ storage_partition_path }}"
+    follow: true
   register: storage_partition_stat
 
-- name: Ensure target partition exists
+- name: Assert target partition is a block device
   ansible.builtin.assert:
     that:
       - storage_partition_stat.stat.exists
       - storage_partition_stat.stat.isblk | default(false)
-    fail_msg: "Partition {{ storage_partition }} not found. Check storage_partition or enable partition creation."
+    fail_msg: >-
+      Partition {{ storage_partition_path }} not found.
+      Check storage_partition or enable storage_create_partition.
 
-- name: Create filesystem (opt-in; does not force-overwrite an existing filesystem)
+# -----------------------------------------------------------------------------
+# Optional: filesystem creation
+# -----------------------------------------------------------------------------
+- name: Create filesystem (opt-in; never force-overwrites)
   community.general.filesystem:
-    dev: "{{ storage_partition }}"
+    dev: "{{ storage_partition_path }}"
     fstype: "{{ storage_filesystem }}"
     force: false
   when: storage_create_filesystem | bool
 
+# -----------------------------------------------------------------------------
+# Resolve UUID and mount
+# -----------------------------------------------------------------------------
 - name: Read filesystem UUID
   ansible.builtin.command:
-    argv:
-      - blkid
-      - -s
-      - UUID
-      - -o
-      - value
-      - "{{ storage_partition }}"
+    argv: [blkid, -s, UUID, -o, value, "{{ storage_partition_path }}"]
   register: storage_blkid
   changed_when: false
 
-- name: Ensure filesystem UUID is available
+- name: Assert filesystem UUID is available
   ansible.builtin.assert:
     that:
       - storage_blkid.stdout | trim | length > 0
-    fail_msg: "{{ storage_partition }} has no detectable filesystem. Set storage_create_filesystem=true only after verifying the target disk is empty."
+    fail_msg: >-
+      {{ storage_partition_path }} has no detectable filesystem.
+      Set storage_create_filesystem=true only after verifying the target disk is empty.
 
-- name: Create mountpoint
+- name: Ensure mountpoint exists
   ansible.builtin.file:
     path: "{{ storage_mountpoint }}"
     state: directory
@@ -119,25 +172,24 @@
     opts: "{{ storage_mount_options }}"
     state: mounted
 
-- name: Verify the expected filesystem is mounted
+# -----------------------------------------------------------------------------
+# Verify mount, then create directories
+# -----------------------------------------------------------------------------
+- name: Read mounted UUID for verification
   ansible.builtin.command:
-    argv:
-      - findmnt
-      - -n
-      - -o
-      - UUID
-      - --
-      - "{{ storage_mountpoint }}"
+    argv: [findmnt, -n, -o, UUID, --, "{{ storage_mountpoint }}"]
   register: storage_mounted_uuid
   changed_when: false
 
-- name: Ensure mounted UUID matches target partition
+- name: Assert mountpoint is backed by the expected partition
   ansible.builtin.assert:
     that:
       - storage_mounted_uuid.stdout | trim == storage_blkid.stdout | trim
-    fail_msg: "Mountpoint {{ storage_mountpoint }} is not backed by the expected partition. Refusing to create storage directories."
+    fail_msg: >-
+      Mountpoint {{ storage_mountpoint }} is not backed by the expected partition.
+      Refusing to create storage directories.
 
-- name: Create homelab storage directories
+- name: Create storage subdirectories
   ansible.builtin.file:
     path: "{{ storage_mountpoint }}/{{ item }}"
     state: directory
