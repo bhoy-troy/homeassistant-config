@@ -206,7 +206,7 @@ services:
         - PGID=${LOCAL_GROUP}
         - TZ=Europe/Dublin
       volumes:
-        - threadfin-config:/home/threadfin/conf
+        - ${APPDATA_PATH}/threadfin:/home/threadfin/conf
       ports:
         - '34400:34400'
       networks:
