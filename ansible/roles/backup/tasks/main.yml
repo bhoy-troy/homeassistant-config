@@ -6,7 +6,7 @@
 
 - name: Authorize B2
   command: >-
-    b2 authorize-account
+    backblaze-b2 authorize-account
     {{ vault_backblaze_key_id }}
     {{ vault_backblaze_app_key }}
   no_log: true

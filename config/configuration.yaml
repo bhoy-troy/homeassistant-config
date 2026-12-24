@@ -24,3 +24,24 @@ mqtt:
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
+
+
+lovelace:
+  mode: yaml
+  dashboards:
+    energy-dashboard:
+      mode: yaml
+      title: Energy
+      filename: dashboards/energy.yaml
+    infra-dashboard:
+      mode: yaml
+      title: Infrastructure
+      filename: dashboards/infrastructure.yaml
+    media-dashboard:
+      mode: yaml
+      title: Media
+      filename: dashboards/media.yaml
+    downloads-dashboard:
+      mode: yaml
+      title: Downloads
+      filename: dashboards/downloads.yaml

@@ -315,7 +315,6 @@ volumes:
   plex-transcode:
   tailscale-state:
   uptime-kuma-data:
-  threadfin-config:
   portainer-data:
   crowdsec-config:
   crowdsec-data:

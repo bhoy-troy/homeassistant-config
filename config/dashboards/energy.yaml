@@ -1,0 +1,34 @@
+# config/dashboards/energy.yaml (or inline in configuration.yaml under views)
+title: Sigenergy
+views:
+  - title: Solar
+    cards:
+      - type: energy-distribution
+        link_dashboard: true
+
+      - type: history-graph
+        title: Power
+        hours_to_show: 24
+        entities:
+          - sensor.sigenergy_solar_power
+          - sensor.sigenergy_battery_power
+          - sensor.sigenergy_grid_power
+
+      - type: gauge
+        title: Battery
+        entity: sensor.sigenergy_battery_soc
+        min: 0
+        max: 100
+        severity:
+          green: 50
+          yellow: 20
+          red: 0
+
+      - type: history-graph
+        title: Energy Today
+        hours_to_show: 24
+        entities:
+          - sensor.sigenergy_solar_energy_today
+          - sensor.sigenergy_battery_charge_today
+          - sensor.sigenergy_grid_consumption_today
+

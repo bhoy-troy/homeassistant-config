@@ -21,6 +21,7 @@ storage_directories:
   - appdata/radarr
   - appdata/transmission
   - appdata/jellyseerr
+  - appdata/threadfin
   - backups/databases
   - backups/docker
   - backups/home-assistant

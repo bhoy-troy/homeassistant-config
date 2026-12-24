@@ -1,0 +1,25 @@
+title: Downloads
+views:
+  - title: Overview
+    cards:
+      - type: entities
+        title: Transmission
+        entities:
+          - sensor.transmission_active_torrents
+          - sensor.transmission_paused_torrents
+          - sensor.transmission_total_torrents
+          - sensor.transmission_down_speed
+          - sensor.transmission_up_speed
+
+      - type: history-graph
+        title: Transfer Speed (24h)
+        hours_to_show: 24
+        entities:
+          - sensor.transmission_down_speed
+          - sensor.transmission_up_speed
+
+      - type: entities
+        title: Disk Usage
+        entities:
+          - sensor.disk_use_percent
+          - sensor.disk_free

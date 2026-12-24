@@ -1,0 +1,30 @@
+title: Media
+views:
+  - title: Overview
+    cards:
+      - type: media-control
+        entity: media_player.jellyfin
+      - type: media-control
+        entity: media_player.plex
+
+      - type: entities
+        title: Coming Soon
+        entities:
+          - sensor.sonarr_upcoming
+          - sensor.sonarr_queue
+          - sensor.sonarr_wanted
+          - sensor.radarr_upcoming
+          - sensor.radarr_queue
+
+      - type: entities
+        title: Library
+        entities:
+          - sensor.sonarr_series
+          - sensor.radarr_movies
+
+      - type: entities
+        title: Requests
+        entities:
+          - sensor.jellyseerr_pending_requests
+          - sensor.jellyseerr_approved_requests
+          - sensor.jellyseerr_available_requests

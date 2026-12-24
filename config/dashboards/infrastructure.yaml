@@ -1,0 +1,42 @@
+title: Infrastructure
+views:
+  - title: Overview
+    cards:
+      - type: entities
+        title: Service Status
+        entities:
+          - binary_sensor.uptime_kuma_homeassistant
+          - binary_sensor.uptime_kuma_jellyfin
+          - binary_sensor.uptime_kuma_plex
+          - binary_sensor.uptime_kuma_sonarr
+          - binary_sensor.uptime_kuma_radarr
+          - binary_sensor.uptime_kuma_transmission
+          - binary_sensor.uptime_kuma_adguard
+          - binary_sensor.uptime_kuma_portainer
+
+      - type: entities
+        title: System
+        entities:
+          - sensor.processor_use
+          - sensor.memory_use_percent
+          - sensor.disk_use_percent
+
+      - type: history-graph
+        title: CPU & Memory (24h)
+        hours_to_show: 24
+        entities:
+          - sensor.processor_use
+          - sensor.memory_use_percent
+
+      - type: entities
+        title: Network
+        entities:
+          - sensor.adguard_dns_queries
+          - sensor.adguard_dns_queries_blocked
+          - sensor.adguard_dns_queries_blocked_ratio
+          - sensor.adguard_average_processing_speed
+
+      - type: entities
+        title: Database
+        entities:
+          - sensor.mariadb_database_size

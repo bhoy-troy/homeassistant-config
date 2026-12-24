@@ -20,7 +20,7 @@ tar -czf "${BACKUP_FILE}" \
   -C "${BACKUP_DIR}" "db-${DATE}.sql"
 
 # Upload to Backblaze B2
-b2 upload-file {{ vault_backblaze_bucket }} "${BACKUP_FILE}" "backups/homeserver-${DATE}.tar.gz"
+backblaze-b2 upload-file {{ vault_backblaze_bucket }} "${BACKUP_FILE}" "backups/homeserver-${DATE}.tar.gz"
 
 # Clean up local files older than retention period
 find "${BACKUP_DIR}" -name "*.tar.gz" -mtime +{{ backup_retention_days }} -delete
